@@ -112,10 +112,10 @@ const TABS = {
   ajustes() {
     const s = db.settings, v = S.voices(s.voiceLanguage);
     return `<header class="big"><h1>Ajustes</h1></header><div class="scroll"><h2>Sons</h2><div class="card">${chk('Sons ligados', 'set.soundsEnabled', s.soundsEnabled)}
-      <label class="row">Volume<input type="range" min="0" max="1" step="0.05" value="${s.volume}" ${bind('set.volume')}></label>
+      ${S.isIOS && !s.mixWithMusic ? '<div class="row"><span class="grow">Volume<br><small>Use os botões laterais do iPhone</small></span></div>' : `<label class="row">Volume<input type="range" min="0" max="1" step="0.05" value="${s.volume}" ${bind('set.volume')}></label>`}
       <button class="row" ${act('cues')}><span class="grow">Sons e voz de cada aviso</span>›</button>
       ${isIOS ? chk('Tocar junto com minha música', 'set.mixWithMusic', s.mixWithMusic, 'Ligado, os alertas podem ficar mudos com o iPhone no silencioso. Desligado, a música pode parar.') : ''}
-      <button class="row" ${act('test')}><span class="grow link" style="padding:0">Testar som e voz</span></button></div>
+      <button class="row" ${act('test')}><span class="grow link" style="padding:0">Testar som e voz</span></button></div><p class="note" id="diag" role="status"></p>
       <h2>Voz</h2><div class="card">${chk('Voz ligada', 'set.voiceEnabled', s.voiceEnabled)}${sel('Idioma', 'set.voiceLanguage', [['pt-BR', 'Português'], ['en-US', 'Inglês'], ['es-ES', 'Espanhol']], s.voiceLanguage)}
       ${v.length > 1 ? sel('Voz', 'set.voiceName', [['', 'Padrão'], ...v.map(x => [x.name, x.name])], s.voiceName) : ''}<label class="row">Velocidade<input type="range" min="0.6" max="1.6" step="0.1" value="${s.voiceRate}" ${bind('set.voiceRate')}></label></div>
       <h2>Avisos</h2><div class="card">${sel('Contagem dos últimos segundos', 'set.countdownFrom', [[0, 'Desligada'], ...[3, 5, 10].map(n => [n, n + ' s'])], s.countdownFrom)}
@@ -127,7 +127,7 @@ const TABS = {
       <h2>Cores das etapas</h2><div class="card">${Object.entries(KINDS).map(([k, t]) => `<label class="row"><span class="grow">${t}</span><input type="color" value="${s.colors[k]}" ${bind('set.colors.' + k)}></label>`).join('')}</div>
       <p class="note">Mantenha a tela acesa durante o treino. Com ela bloqueada, os sons podem parar, mas o tempo continua certo quando você voltar.</p>
       <p class="note">Temporizadores e histórico ficam só neste aparelho. Apagar o app da Tela de Início apaga esses dados.</p>
-      <button class="btn alt danger" ${act('defaults')}>Restaurar ajustes padrão</button><p class="note" style="text-align:center">Versão 2</p></div>`;
+      <button class="btn alt danger" ${act('defaults')}>Restaurar ajustes padrão</button><p class="note" style="text-align:center">Versão 3</p></div>`;
   },
 };
 const RESTS = [0, 15, 30, 45, 60, 90, 120, 180].map(n => [n, fmt.short(n)]);
@@ -360,7 +360,7 @@ const A = {
   keep(id) { const r = rec(id), t = makeTimer(r.name, r.category, r.config); r.timerId = t.id; db.timers.unshift(t); save('timers'); save('workouts'); render(); },
   // ajustes
   cues() { push({ id: 'cues' }); }, hear(k) { S.unlock(db.settings); S.play([db.settings.cues[k].sound], db.settings); if (!run) S.relax(); },
-  test() { S.unlock(db.settings); S.play(['gong'], db.settings); if (db.settings.voiceEnabled) { const p = C.phrases(db.settings.voiceLanguage); S.speak(`${p.round(1)}. ${p.left(10)}`, db.settings, 500); } if (!run) S.relax(); },
+  test() { S.unlock(db.settings); S.play(['gong'], db.settings); if (db.settings.voiceEnabled) { const p = C.phrases(db.settings.voiceLanguage); S.speak(`${p.round(1)}. ${p.left(10)}`, db.settings, 500); } if (!run) S.relax(); put('diag', 'Testando…'); setTimeout(() => put('diag', `Diagnóstico: versão 3 · ${standalone() ? 'ícone' : 'navegador'} · ${S.report()}`), 3000); },
   async defaults() { if (await ask('Restaurar ajustes?', 'Temporizadores e histórico não mudam.', [{ t: 'Restaurar', v: 1, main: true }, { t: 'Cancelar' }])) { db.settings = C.defaultSettings(); save('settings'); theme(); render(); } },
   // luta
   fight() { push({ id: 'fightSetup', names: ['', ''], seconds: 300 }); }, ftime(n) { top().seconds = +n; render(); $('.scroll').scrollTop = 0; },

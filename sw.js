@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir sem internet. Ao publicar mudanças, aumente a versão.
-const CACHE = 'grappling-v2';
-const FILES = ['./', 'style.css', 'app.js', 'core.js', 'sound.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'grappling-v3';
+const FILES = ['./', 'style.css', 'app.js', 'core.js', 'sound.js', 'clips.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

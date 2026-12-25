@@ -1,4 +1,5 @@
 // Sons calculados (sem arquivos de terceiros), voz, vibração e tela acesa.
+import { CLIPS } from './clips.js';
 const LEN = { gong: 1.8, whistle: 0.6, beep: 0.18, wood: 0.45, buzzer: 0.8, chime: 1 };
 const sine = (f, t) => Math.sin(2 * Math.PI * f * t);
 const WAVE = {
@@ -23,51 +24,69 @@ function buffer(id) {
   for (let i = 0; i < d.length; i++) d[i] *= .95 / peak;
   return buffers[id] = b;
 }
-// No iPhone, o modo silencioso cala o Web Audio, mas não um <audio> tocando. Uma faixa inaudível em
-// repetição faz o sistema tratar o app como player, e os alertas saem mesmo no silencioso.
-const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-let loop, loopOn = false, loopTimer;
-function quietTrack() {
-  const n = 44100, v = new DataView(new ArrayBuffer(44 + n * 2)), txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-  txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, n, true); v.setUint32(28, n * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, 'data'); v.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, i % 2 ? 1 : -1, true);
-  return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+// No iPhone, o modo silencioso cala o Web Audio e há relatos de que cala também áudio sem compressão
+// (WebKit 237322 e 262781). Por isso, lá os alertas são MP3 tocados em <audio>, como em um player de música,
+// com uma faixa inaudível em repetição para manter o áudio ativo entre um alerta e outro.
+export const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let player = false, loopOn = false, loopTimer, clips;
+const diag = { som: 'não tocou', voz: 'não falou' };
+const note = (k, v) => { diag[k] = v; };
+function loadClips() {
+  if (clips) return;
+  clips = {};
+  for (const [id, b64] of Object.entries(CLIPS)) {
+    const el = new Audio(URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'audio/mpeg' })));
+    el.preload = 'auto';
+    el.setAttribute('playsinline', '');
+    el.load(); // dentro do toque: libera este elemento para tocar depois, sem novo toque
+    clips[id] = el;
+  }
+  clips.quiet.loop = true;
 }
 function startLoop() {
-  if (!loop) {
-    loop = new Audio(quietTrack());
-    loop.loop = true;
-    loop.setAttribute('playsinline', '');
-  }
-  if (loop.paused) loop.play().then(() => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }).catch(e => console.warn('faixa', e.name));
+  if (clips.quiet.paused) clips.quiet.play().catch(e => note('som', 'faixa ' + e.name));
 }
 /** Libera o áudio do aparelho depois que os últimos alertas terminarem. */
 export function relax() {
   clearTimeout(loopTimer);
-  loopTimer = setTimeout(() => { loopOn = false; loop?.pause(); }, 8000);
+  loopTimer = setTimeout(() => { loopOn = false; clips?.quiet.pause(); }, 8000);
 }
-export const loopState = () => ({ on: loopOn, playing: !!loop && !loop.paused, time: loop?.currentTime ?? 0 });
+export const loopState = () => ({ on: loopOn, playing: !!clips && !clips.quiet.paused, time: clips?.quiet.currentTime ?? 0 });
+export const report = () => [player ? 'modo player' : 'modo misto', 'sessão ' + (navigator.audioSession?.type ?? 'indisponível'),
+  player ? 'faixa ' + (loopState().playing ? 'tocando' : 'parada') : 'áudio ' + (ctx?.state ?? 'desligado'), 'som ' + diag.som, 'voz ' + diag.voz].join(' · ');
 /** O iPhone só libera som depois de um toque: chamar dentro do toque. */
 export function unlock(st) {
   try {
     if (navigator.audioSession) navigator.audioSession.type = st.mixWithMusic ? 'ambient' : 'playback';
     clearTimeout(loopTimer);
-    loopOn = isIOS && !st.mixWithMusic;
-    if (loopOn) startLoop(); else loop?.pause();
-    ctx ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state !== 'running') ctx.resume().catch(() => {});
-    Object.keys(LEN).forEach(buffer);
+    player = loopOn = isIOS && !st.mixWithMusic;
+    if (player) { loadClips(); startLoop(); }
+    else {
+      clips?.quiet.pause();
+      ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      Object.keys(LEN).forEach(buffer);
+    }
     if (st.voiceEnabled && window.speechSynthesis && !speechSynthesis.speaking) {
       const u = new SpeechSynthesisUtterance(' ');
       u.volume = 0;
       speechSynthesis.speak(u);
     }
-  } catch (e) { console.warn('som', e); }
+  } catch (e) { note('som', e.name); console.warn('som', e); }
 }
 export const audioState = () => ctx?.state ?? 'none';
-export const wakeAudio = () => { if (loopOn) startLoop(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); };
+export const wakeAudio = () => { if (loopOn) startLoop(); if (!player && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); };
+function playClip(id) {
+  const el = clips[id];
+  el.currentTime = 0;
+  el.play().then(() => note('som', 'ok'), e => { if (e.name !== 'AbortError') note('som', e.name); });
+}
 export function play(ids, st) {
+  if (player) {
+    let wait = 0;
+    for (const id of ids) { wait ? setTimeout(playClip, wait * 1000, id) : playClip(id); wait += Math.min(LEN[id], .6); }
+    return;
+  }
   if (!ctx) return;
   let at = ctx.currentTime;
   for (const id of ids) {
@@ -76,6 +95,7 @@ export function play(ids, st) {
     gain.gain.value = st.volume;
     src.connect(gain).connect(ctx.destination);
     src.start(at);
+    note('som', 'ok');
     at += Math.min(LEN[id], .6);
   }
 }
@@ -89,6 +109,8 @@ export function speak(text, st, delay = 0) {
     u.voice = list.find(v => v.name === st.voiceName) ?? list.find(v => v.lang.replace('_', '-') === st.voiceLanguage) ?? null;
     u.rate = st.voiceRate;
     u.volume = st.volume;
+    u.onstart = () => note('voz', 'ok');
+    u.onerror = e => { if (!['canceled', 'interrupted'].includes(e.error)) note('voz', e.error); };
     speechSynthesis.speak(u);
   }, delay);
 }
