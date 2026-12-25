@@ -1,5 +1,6 @@
 import * as C from './core.js';
 import * as S from './sound.js';
+import { LOGO } from './logo.js';
 const { Engine, Stopwatch, Scoreboard, fmt, KINDS, makeConfig, makeTimer, totalDuration } = C;
 
 // ---------- Dados (ficam só neste aparelho) ----------
@@ -85,7 +86,7 @@ const TABS = {
     const list = db.timers.filter(t => ui.cat === 'Todos' || t.category === ui.cat).sort((a, b) => b.favorite - a.favorite);
     const recent = db.timers.filter(t => t.lastUsed).sort((a, b) => b.lastUsed - a.lastUsed).slice(0, 5);
     const hint = !standalone() && !read('hint', false) ? `<div class="install"><b>Instale no celular</b><br>${isIOS ? 'No Safari, toque em Compartilhar e depois em <b>Adicionar à Tela de Início</b>.' : 'No menu do navegador, escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.'} Depois abra sempre pelo ícone: os dados do ícone e do navegador são separados.<br><button ${act('hint')}>Entendi</button></div>` : '';
-    return `<header class="big"><h1>Grappling Class</h1><button class="link" style="font-size:30px" ${act('new')} aria-label="Criar temporizador">＋</button></header><div class="scroll">${hint}
+    return `<header class="big">${LOGO}<h1>Grappling Class</h1><button class="link" style="font-size:30px" ${act('new')} aria-label="Criar temporizador">＋</button></header><div class="scroll">${hint}
       ${recent.length ? `<h2>Recentes</h2><div class="chips">${recent.map(t => `<button ${act('start', t.id)}>▶\uFE0E ${esc(t.name)}</button>`).join('')}</div>` : ''}
       <div class="chips" role="group" aria-label="Categorias">${['Todos', ...used].map(c => `<button ${act('cat', c)} class="${c === ui.cat ? 'on' : ''}" aria-pressed="${c === ui.cat}">${esc(c)}</button>`).join('')}</div>
       ${list.length ? `<div class="card">${list.map(timerRow).join('')}</div>` : empty('⏱️', 'Nenhum temporizador', 'Toque em ＋ para criar um.')}</div>`;
@@ -127,7 +128,7 @@ const TABS = {
       <h2>Cores das etapas</h2><div class="card">${Object.entries(KINDS).map(([k, t]) => `<label class="row"><span class="grow">${t}</span><input type="color" value="${s.colors[k]}" ${bind('set.colors.' + k)}></label>`).join('')}</div>
       <p class="note">Mantenha a tela acesa durante o treino. Com ela bloqueada, os sons podem parar, mas o tempo continua certo quando você voltar.</p>
       <p class="note">Temporizadores e histórico ficam só neste aparelho. Apagar o app da Tela de Início apaga esses dados.</p>
-      <button class="btn alt danger" ${act('defaults')}>Restaurar ajustes padrão</button><p class="note" style="text-align:center">Versão 3</p></div>`;
+      <button class="btn alt danger" ${act('defaults')}>Restaurar ajustes padrão</button><div class="about">${LOGO}<b>Grappling Class</b><small>Versão 4</small></div></div>`;
   },
 };
 const RESTS = [0, 15, 30, 45, 60, 90, 120, 180].map(n => [n, fmt.short(n)]);
@@ -360,7 +361,7 @@ const A = {
   keep(id) { const r = rec(id), t = makeTimer(r.name, r.category, r.config); r.timerId = t.id; db.timers.unshift(t); save('timers'); save('workouts'); render(); },
   // ajustes
   cues() { push({ id: 'cues' }); }, hear(k) { S.unlock(db.settings); S.play([db.settings.cues[k].sound], db.settings); if (!run) S.relax(); },
-  test() { S.unlock(db.settings); S.play(['gong'], db.settings); if (db.settings.voiceEnabled) { const p = C.phrases(db.settings.voiceLanguage); S.speak(`${p.round(1)}. ${p.left(10)}`, db.settings, 500); } if (!run) S.relax(); put('diag', 'Testando…'); setTimeout(() => put('diag', `Diagnóstico: versão 3 · ${standalone() ? 'ícone' : 'navegador'} · ${S.report()}`), 3000); },
+  test() { S.unlock(db.settings); S.play(['gong'], db.settings); if (db.settings.voiceEnabled) { const p = C.phrases(db.settings.voiceLanguage); S.speak(`${p.round(1)}. ${p.left(10)}`, db.settings, 500); } if (!run) S.relax(); put('diag', 'Testando…'); setTimeout(() => put('diag', `Diagnóstico: versão 4 · ${standalone() ? 'ícone' : 'navegador'} · ${S.report()}`), 3000); },
   async defaults() { if (await ask('Restaurar ajustes?', 'Temporizadores e histórico não mudam.', [{ t: 'Restaurar', v: 1, main: true }, { t: 'Cancelar' }])) { db.settings = C.defaultSettings(); save('settings'); theme(); render(); } },
   // luta
   fight() { push({ id: 'fightSetup', names: ['', ''], seconds: 300 }); }, ftime(n) { top().seconds = +n; render(); $('.scroll').scrollTop = 0; },

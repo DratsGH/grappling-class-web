@@ -1,5 +1,5 @@
-:root { --bg:#F2F2F7; --card:#fff; --ink:#111114; --dim:#5F5F68; --line:#D9D9E0; --brand:#C81E34; --brandInk:#C81E34; --key:#E7E7EC; color-scheme:light; }
-:root[data-theme=dark] { --bg:#0E0E10; --card:#1C1C20; --ink:#F5F5F7; --dim:#A5A5AE; --line:#34343A; --brandInk:#FF7A88; --key:#2B2B31; color-scheme:dark; }
+:root { --bg:#F2F2F7; --card:#fff; --ink:#111114; --dim:#5F5F68; --line:#D9D9E0; --brand:#C81E34; --brandInk:#C81E34; --logoRed:#C81E34; --key:#E7E7EC; color-scheme:light; }
+:root[data-theme=dark] { --bg:#0E0E10; --card:#1C1C20; --ink:#F5F5F7; --dim:#A5A5AE; --line:#34343A; --brandInk:#FF7A88; --logoRed:#E8384F; --key:#2B2B31; color-scheme:dark; }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:17px/1.35 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; overscroll-behavior:none; -webkit-text-size-adjust:100%; }
 button, input, select, textarea { font:inherit; color:inherit; }
@@ -12,6 +12,11 @@ button:disabled { opacity:.35; cursor:default; }
 .scroll > * { max-width:680px; margin-inline:auto; }
 header { display:flex; align-items:center; gap:8px; min-height:52px; padding:calc(env(safe-area-inset-top) + 6px) 12px 6px; }
 header h1 { flex:1; margin:0; font-size:18px; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.logo { flex:none; display:block; height:40px; aspect-ratio:827/753; fill:var(--ink); }
+.logo .c { fill:var(--logoRed); }
+.about { display:flex; flex-direction:column; align-items:center; gap:2px; margin:28px 0 8px; }
+.about .logo { height:84px; margin-bottom:8px; }
+header.big .logo { margin-left:4px; }
 header.big h1 { font-size:32px; text-align:left; padding-left:4px; letter-spacing:-.02em; }
 .link { color:var(--brandInk); font-weight:600; min-height:44px; min-width:44px; padding:0 8px; }
 .danger { color:#D11A2A; } [data-theme=dark] .danger { color:#FF7A88; }
@@ -107,3 +112,4 @@ dialog::backdrop { background:#0009; } dialog h3 { margin:0 0 6px; } dialog p { 
 @media (orientation:portrait) and (max-height:700px) { .stage { font-size:28px; } .stage.long { font-size:22px; } .run .digits { font-size:min(27vw, 17dvh); } .run .digits.hour { font-size:min(20vw, 14dvh); } .nxt { font-size:17px; } .pairs { font-size:15px; } }
 @media (min-width:700px) and (min-height:561px) { .digits { font-size:min(26vw, 32dvh); } }
 @media (prefers-reduced-motion:reduce) { #flash.go { animation-duration:.5s; } * { transition:none !important; } }
+@media (max-width:374px) { header.big h1 { font-size:25px; } }
