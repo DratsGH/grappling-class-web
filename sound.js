@@ -23,10 +23,38 @@ function buffer(id) {
   for (let i = 0; i < d.length; i++) d[i] *= .95 / peak;
   return buffers[id] = b;
 }
+// No iPhone, o modo silencioso cala o Web Audio, mas não um <audio> tocando. Uma faixa inaudível em
+// repetição faz o sistema tratar o app como player, e os alertas saem mesmo no silencioso.
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let loop, loopOn = false, loopTimer;
+function quietTrack() {
+  const n = 44100, v = new DataView(new ArrayBuffer(44 + n * 2)), txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, n, true); v.setUint32(28, n * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, i % 2 ? 1 : -1, true);
+  return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
+}
+function startLoop() {
+  if (!loop) {
+    loop = new Audio(quietTrack());
+    loop.loop = true;
+    loop.setAttribute('playsinline', '');
+  }
+  if (loop.paused) loop.play().then(() => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); }).catch(e => console.warn('faixa', e.name));
+}
+/** Libera o áudio do aparelho depois que os últimos alertas terminarem. */
+export function relax() {
+  clearTimeout(loopTimer);
+  loopTimer = setTimeout(() => { loopOn = false; loop?.pause(); }, 8000);
+}
+export const loopState = () => ({ on: loopOn, playing: !!loop && !loop.paused, time: loop?.currentTime ?? 0 });
 /** O iPhone só libera som depois de um toque: chamar dentro do toque. */
 export function unlock(st) {
   try {
     if (navigator.audioSession) navigator.audioSession.type = st.mixWithMusic ? 'ambient' : 'playback';
+    clearTimeout(loopTimer);
+    loopOn = isIOS && !st.mixWithMusic;
+    if (loopOn) startLoop(); else loop?.pause();
     ctx ??= new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     Object.keys(LEN).forEach(buffer);
@@ -38,7 +66,7 @@ export function unlock(st) {
   } catch (e) { console.warn('som', e); }
 }
 export const audioState = () => ctx?.state ?? 'none';
-export const wakeAudio = () => { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); };
+export const wakeAudio = () => { if (loopOn) startLoop(); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); };
 export function play(ids, st) {
   if (!ctx) return;
   let at = ctx.currentTime;
